@@ -2,6 +2,10 @@
 
 A panel for the Claude app that shows a month of your Claude Code usage as a chessboard calendar. It opens with each session.
 
+<img src="docs/month.webp" width="604" alt="A month as a chessboard of glass blocks. Busy days are thick, bright mint blocks with a glow, quiet days are dark green, and unused days are clear or smoked glass. A slab above shows the month's total, its models and a graph of each day.">
+
+The numbers in these pictures are made up. They are drawn by the mod's own code outside the app, so small details can differ.
+
 ## Install
 
 In a terminal session of Claude Code:
@@ -24,6 +28,9 @@ Needs Python 3. Made and tested on macOS.
 
 - **Each glass block** is a day: tokens Claude wrote and how many prompts you sent. The busier the day, compared with the month's busiest, the thicker the block and the brighter its mint glow. Days when only a scheduled task ran say "scheduled" ("auto" in a narrow panel).
 - **Hover over a block** and it lifts, with that day's graph lit inside. Its models, prompts, replies and hourly graph show on the slab above the board. **Click it** to keep it open, and click again to let it go.
+
+  <img src="docs/day.webp" width="604" alt="November 19 held open: its block is lifted with a small graph inside, and the slab shows that day's tokens, models and hourly graph.">
+
 - **`[` and `]`** move between months while the panel has the keyboard, or click the month's name.
 - **Plan limits** are the two bars below the board. They turn orange at 80% and red at 95%.
 - Type `/usage-chessboard` to open the panel again after closing it.
