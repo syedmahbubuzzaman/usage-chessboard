@@ -1,0 +1,11 @@
+{
+  "name": "claude-usage-dashboard",
+  "owner": { "name": "syedmahbubuzzaman" },
+  "plugins": [
+    {
+      "name": "usage-chessboard",
+      "source": "./",
+      "description": "A month of Claude Code usage as a chessboard calendar."
+    }
+  ]
+}

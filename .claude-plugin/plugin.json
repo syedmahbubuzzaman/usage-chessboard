@@ -1,0 +1,7 @@
+{
+  "name": "usage-chessboard",
+  "version": "0.1.0",
+  "description": "A month of Claude Code usage as a chessboard calendar, with each day's models and hourly graph on hover.",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
