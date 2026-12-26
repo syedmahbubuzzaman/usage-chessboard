@@ -1,13 +1,11 @@
+/** Tokens written and replies finished, with the tokens of each local hour. */
 export type ModelUse = { written: number; replies: number; hours: number[] }
 
 export type Day = {
   prompts: number
   scheduled: number
   replies: number
-  sessions: number
   written: number
-  sent: number
-  reread: number
   models: Record<string, ModelUse>
 }
 
@@ -16,7 +14,7 @@ export type Days = Record<string, Day>
 export type Limit = { name: string; percent: number }
 
 export type Usage = {
-  /** The local date, `YYYY-MM-DD`; empty until the first read. */
+  /** The local date, `YYYY-MM-DD`; empty until the totals are read. */
   today: string
   days: Days
   limits: Limit[]

@@ -1,11 +1,12 @@
 {
   "name": "claude-usage-dashboard",
+  "description": "Usage Chessboard, a glass calendar of your Claude Code usage.",
   "owner": { "name": "syedmahbubuzzaman" },
   "plugins": [
     {
       "name": "usage-chessboard",
       "source": "./",
-      "description": "A month of Claude Code usage as a chessboard calendar."
+      "description": "A month of your Claude Code usage as a glowing glass calendar."
     }
   ]
 }

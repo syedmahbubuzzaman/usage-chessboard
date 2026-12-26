@@ -140,8 +140,8 @@ export function drawPanel($: EngineInterface, e: RenderInput<'Pane'>, showing: S
   if (!today) {
     return frame([
       padded([
-        <Text color={problem ? COLOR.error : COLOR.text} weight="medium">{problem ? "Couldn't read your usage records" : 'Reading your usage'}</Text>,
-        <Text color={COLOR.supporting} size="footnote">{problem || 'This takes a moment the first time.'}</Text>,
+        <Text color={problem ? COLOR.error : COLOR.text} weight="medium">{problem ? "Couldn't open your usage totals" : 'Opening your usage'}</Text>,
+        <Text color={COLOR.supporting} size="footnote">{problem || 'One moment.'}</Text>,
         problem !== '' && (
           <Box marginTop={DOWN.medium}>
             <Button key="retry" plain label="Try again" onPress={actions.retry}>
@@ -236,7 +236,7 @@ export function drawPanel($: EngineInterface, e: RenderInput<'Pane'>, showing: S
   const wholeMonth: Readout = {
     title: hasLater ? 'Whole month' : 'This month',
     day: sum,
-    facts: used.length > 0 ? [count(sum.prompts, 'prompt'), count(used.length, 'active day')] : [NO_USAGE],
+    facts: used.length > 0 ? [count(sum.prompts, 'prompt'), count(used.length, 'active day')] : [Object.keys(days).length > 0 ? NO_USAGE : 'Counting starts now'],
     columns: dates.map(date => dayColumn(days[date])),
     labels: [1, 8, 15, 22, 29].filter(day => day <= dates.length).map(day => ({ at: day - 1, text: String(day) })),
   }

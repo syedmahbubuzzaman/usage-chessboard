@@ -1,7 +1,20 @@
 {
   "name": "usage-chessboard",
-  "version": "0.1.0",
-  "description": "A month of Claude Code usage as a chessboard calendar, with each day's models and hourly graph on hover.",
+  "displayName": "Usage Chessboard",
+  "version": "0.2.0",
+  "description": "A month of your Claude Code usage as a glowing glass calendar: tokens, prompts, models and an hourly graph for each day, counted on your computer.",
+  "author": {
+    "name": "Syed Mahbubuz Zaman",
+    "url": "https://github.com/syedmahbubuzzaman"
+  },
   "license": "MIT",
+  "homepage": "https://github.com/syedmahbubuzzaman/usage-chessboard",
+  "repository": "https://github.com/syedmahbubuzzaman/usage-chessboard",
+  "documentationUrl": "https://github.com/syedmahbubuzzaman/usage-chessboard#readme",
+  "supportUrl": "https://github.com/syedmahbubuzzaman/usage-chessboard/issues",
+  "privacyPolicyUrl": "https://github.com/syedmahbubuzzaman/usage-chessboard#privacy",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": ["usage", "tokens", "calendar", "dashboard", "limits"],
+  "network": { "hosts": [] },
   "types": "./types/index.d.ts"
 }

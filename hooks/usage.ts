@@ -6,6 +6,13 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 const pad = (n: number) => String(n).padStart(2, '0')
 const parts = (date: string) => date.split('-').map(Number) as [number, number, number]
 
+/** The local date and hour of a moment in milliseconds. */
+export const localTime = (at: number) => {
+  const time = new Date(at)
+
+  return { date: `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`, hour: time.getHours() }
+}
+
 export const monthOf = (date: string) => date.slice(0, 7)
 
 export const shiftMonth = (month: string, by: number) => {
@@ -78,10 +85,12 @@ export const levelOf = (written: number, busiest: number): 0 | 1 | 2 | 3 => {
 
 export const limitNote = (percent: number) => (percent >= 95 ? 'almost out' : percent >= 80 ? 'running low' : '')
 
+const emptyDay = (): Day => ({ prompts: 0, scheduled: 0, replies: 0, written: 0, models: {} })
+
 export const total = (days: readonly Day[]): Day => {
-  const sum: Day = { prompts: 0, scheduled: 0, replies: 0, sessions: 0, written: 0, sent: 0, reread: 0, models: {} }
+  const sum = emptyDay()
   for (const day of days) {
-    for (const key of ['prompts', 'scheduled', 'replies', 'sessions', 'written', 'sent', 'reread'] as const) sum[key] += day[key]
+    for (const key of ['prompts', 'scheduled', 'replies', 'written'] as const) sum[key] += day[key]
     for (const [id, use] of Object.entries(day.models)) {
       const held = (sum.models[id] ??= { written: 0, replies: 0, hours: [] })
       held.written += use.written
@@ -92,15 +101,35 @@ export const total = (days: readonly Day[]): Day => {
   return sum
 }
 
-/**
- * Claude Code deletes old session records, so a day read again can come back
- * smaller. The fuller reading of each day is the one kept.
- */
-export const keepFullest = (saved: Days, fresh: Days): Days => {
-  const kept = { ...saved }
-  for (const [date, day] of Object.entries(fresh)) {
-    const held = kept[date]
-    if (!held || day.replies >= held.replies) kept[date] = day
+/** One thing to count: a prompt, a scheduled run, or a finished reply. */
+export type Event = { kind: 'prompts' | 'scheduled' } | { kind: 'reply'; model: string; written: number }
+
+/** The totals with one event added to the local day and hour it happened in. */
+export const addEvent = (days: Days, at: number, event: Event): Days => {
+  const { date, hour } = localTime(at)
+  const day = days[date] ?? emptyDay()
+  if (event.kind !== 'reply') return { ...days, [date]: { ...day, [event.kind]: day[event.kind] + 1 } }
+
+  const { model, written } = event
+  const use = day.models[model] ?? { written: 0, replies: 0, hours: Array.from({ length: 24 }, () => 0) }
+  const hours = use.hours.map((tokens, index) => (index === hour ? tokens + written : tokens))
+
+  return {
+    ...days,
+    [date]: {
+      ...day,
+      replies: day.replies + 1,
+      written: day.written + written,
+      models: { ...day.models, [model]: { written: use.written + written, replies: use.replies + 1, hours } },
+    },
+  }
+}
+
+/** Two sets of totals as one, each day from the set that has more of it. */
+export const keepFullest = (held: Days, other: Days): Days => {
+  const kept = { ...held }
+  for (const [date, day] of Object.entries(other)) {
+    if (day.written > (kept[date]?.written ?? -1)) kept[date] = day
   }
 
   return kept

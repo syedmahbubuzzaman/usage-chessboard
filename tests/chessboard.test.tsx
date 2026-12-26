@@ -5,21 +5,21 @@ import type { TestBody } from 'claude-code/testing'
 import { boardSize, boardSvg, slabSvg, tubeSvg } from '../hooks/glass'
 import { barShapes, hourColumns, tileColumns } from '../hooks/graph'
 import { COLOR, GLASS, MODEL_COLOR } from '../hooks/theme'
-import { dayName, keepFullest, levelOf, limitNote, modelName, shiftMonth, short, weeksOf } from '../hooks/usage'
-import type { Day } from '../types'
+import { addEvent, dayName, keepFullest, levelOf, limitNote, localTime, modelName, shiftMonth, short, weeksOf } from '../hooks/usage'
+import type { Day, Days } from '../types'
 
 const hours = (at: number, value: number) => Array.from({ length: 24 }, (_, hour) => (hour === at ? value : 0))
 
 const BUSY: Day = {
-  prompts: 6, scheduled: 0, replies: 40, sessions: 2, written: 250_000, sent: 400_000, reread: 9_000_000,
+  prompts: 6, scheduled: 0, replies: 9, written: 250_000,
   models: {
-    'claude-opus-5-6': { written: 200_000, replies: 30, hours: hours(9, 200_000) },
-    'claude-haiku-5-5': { written: 50_000, replies: 10, hours: hours(21, 50_000) },
+    'claude-opus-5-6': { written: 200_000, replies: 7, hours: hours(9, 200_000) },
+    'claude-haiku-5-5': { written: 50_000, replies: 2, hours: hours(21, 50_000) },
   },
 }
 const TASK: Day = {
-  prompts: 0, scheduled: 1, replies: 3, sessions: 1, written: 1200, sent: 30_000, reread: 300_000,
-  models: { 'claude-opus-5-5': { written: 1200, replies: 3, hours: hours(8, 1200) } },
+  prompts: 0, scheduled: 1, replies: 1, written: 1200,
+  models: { 'claude-opus-5-5': { written: 1200, replies: 1, hours: hours(8, 1200) } },
 }
 
 const PANE = {
@@ -31,25 +31,37 @@ const PANE = {
 
 type Engine = Parameters<TestBody>[0]
 
-const start = async ($: Engine, on: On, answer: { exitCode: number; stdout: string; stderr: string }, saved = {}, weekly = 8) => {
-  const clock = mock.clock(on)
-  mock.store(on, saved)
+/** Noon on December 26, 2026, on the clock of the computer that runs the test. */
+const NOON = new Date(2026, 11, 26, 12).getTime()
+
+/** `saved` is what the store holds; null when the test answers the store itself. */
+const start = async ($: Engine, on: On, saved: Record<string, unknown> | null, weekly = 8) => {
+  const clock = mock.clock(on, { now: NOON })
+  if (saved) mock.store(on, saved)
   on('command.register', () => ({ value: { command: 'usage-chessboard' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('process.run', () => ({ value: { ...answer, isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.usage', () => ({
     value: { startedAt: 0, context: { tokens: 0, window: 200_000 }, rateLimits: [{ kind: 'five_hour', percentUsed: 27 }, { kind: 'seven_day', percentUsed: weekly }] },
   }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.complete', () => ({ text: '' }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await clock.settle()
+
+  return clock
 }
 
-const reading = (days: Record<string, Day>, today = '2026-12-26') => ({ exitCode: 0, stdout: JSON.stringify({ today, days }), stderr: '' })
+const counted = (days: Days) => ({ counted: days })
+
+const reply = (model: string, written: number, more = {}) => ({
+  turnId: 't', reason: 'answer', answer: '', durationMs: 0, isAborted: false,
+  usage: { input_tokens: 5, output_tokens: written, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, model }, ...more,
+}) as const
 
 describe('the board', () => {
   test('draws the month with a summary on each used day, on every surface', async ($, on) => {
-    await start($, on, reading({ '2026-12-23': BUSY, '2026-12-10': TASK }))
+    await start($, on, counted({ '2026-12-23': BUSY, '2026-12-10': TASK }))
     for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
       const ui = await $.ui.mount({ ...PANE, surface })
       expect(await ui.find({ type: 'Text', text: /^December$/ })).toBeDefined()
@@ -63,7 +75,7 @@ describe('the board', () => {
   })
 
   test('holds a day card with its models and a graph', async ($, on) => {
-    await start($, on, reading({ '2026-12-23': BUSY }))
+    await start($, on, counted({ '2026-12-23': BUSY }))
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
     expect(await ui.find({ type: 'Text', text: /^Wednesday, December 23$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Opus 5\.6$/ })).toBeDefined()
@@ -75,7 +87,7 @@ describe('the board', () => {
   })
 
   test('uses shorter words in a narrow panel', async ($, on) => {
-    await start($, on, reading({ '2026-12-23': BUSY, '2026-12-10': TASK }))
+    await start($, on, counted({ '2026-12-23': BUSY, '2026-12-10': TASK }))
     const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 58 }, surface: 'desktop' })
     expect(await ui.find({ type: 'Text', text: /^6 asks$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^auto$/ })).toBeDefined()
@@ -83,7 +95,7 @@ describe('the board', () => {
   })
 
   test('steps back to an earlier month and forward again', async ($, on) => {
-    await start($, on, reading({ '2026-11-28': BUSY, '2026-12-10': TASK }))
+    await start($, on, counted({ '2026-11-28': BUSY, '2026-12-10': TASK }))
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
     expect(await ui.find({ key: 'later' })).toBeUndefined()
     await ui.press({ key: 'earlier' })
@@ -95,7 +107,7 @@ describe('the board', () => {
   })
 
   test('keeps a day open on a click, lets it go on the next, and on a change of month', async ($, on) => {
-    await start($, on, reading({ '2026-11-28': BUSY, '2026-12-23': BUSY, '2026-12-10': TASK }))
+    await start($, on, counted({ '2026-11-28': BUSY, '2026-12-23': BUSY, '2026-12-10': TASK }))
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
     const thisMonth = { type: 'Text', text: /^This month$/ } as const
     expect(await ui.find(thisMonth)).toBeDefined()
@@ -110,37 +122,98 @@ describe('the board', () => {
   })
 
   test('says so when a plan limit is nearly used', async ($, on) => {
-    await start($, on, reading({ '2026-12-23': BUSY }), {}, 96)
+    await start($, on, counted({ '2026-12-23': BUSY }), 96)
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
     expect(await ui.find({ type: 'Text', text: /^96%, almost out$/ })).toBeDefined()
     await ui.unmount()
   })
 
   test('says a month is empty', async ($, on) => {
-    await start($, on, reading({ '2026-11-28': BUSY }))
+    await start($, on, counted({ '2026-11-28': BUSY }))
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
     expect(await ui.find({ type: 'Text', text: /^No Claude Code usage$/ })).toBeDefined()
     await ui.unmount()
   })
 
-  test('keeps days whose records were deleted', async ($, on) => {
-    await start($, on, reading({ '2026-12-10': TASK }), { days: { '2026-12-02': BUSY } })
+  test('tells a new person that counting has begun', async ($, on) => {
+    await start($, on, {})
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-    expect(await ui.find({ type: 'Text', text: /^250k$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Counting starts now$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^December$/ })).toBeDefined()
     await ui.unmount()
   })
 
-  test('says why when the records cannot be read', async ($, on) => {
-    await start($, on, { exitCode: 127, stdout: '', stderr: 'env: python3: No such file or directory\n' })
+  test('carries over the totals version 0.1 kept', async ($, on) => {
+    await start($, on, { days: { '2026-12-02': BUSY, '2026-12-10': TASK }, ...counted({ '2026-12-10': BUSY }) })
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-    expect(await ui.find({ type: 'Text', text: /^Couldn't read your usage records$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /env: python3/ })).toBeDefined()
+    expect((await ui.findAll({ type: 'Text', text: /^250k$/ })).length >= 2).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /^scheduled$/ })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test('says why when the totals cannot be opened', async ($, on) => {
+    on('store.get', () => { throw new Error('the store is locked') })
+    await start($, on, null)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: /^Couldn't open your usage totals$/ })).toBeDefined()
     expect(await ui.find({ key: 'retry' })).toBeDefined()
     await ui.unmount()
   })
 })
 
+describe('the counting', () => {
+  test('counts a prompt and its reply as they happen', async ($, on) => {
+    const clock = await start($, on, {})
+    await $.prompt.submit({ text: 'hello', origin: { kind: 'composer' }, wait: false })
+    await $.turn.complete(reply('claude-opus-5-6', 1200))
+    await $.turn.complete(reply('claude-haiku-5-5', 300, { agentId: 'helper' }))
+    await clock.settle()
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: /^1\.5k$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^1 prompt$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^2 replies$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Haiku 5\.5$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('counts a scheduled run apart, and leaves out notifications and turns that cost nothing', async ($, on) => {
+    const clock = await start($, on, {})
+    await $.prompt.submit({ text: 'daily report', origin: { kind: 'scheduled-trigger' }, wait: false })
+    await $.prompt.submit({ text: 'a task finished', origin: { kind: 'task-notification' }, wait: false })
+    await $.turn.complete(reply('claude-haiku-5-5', 900))
+    await $.turn.complete({ turnId: 'u', reason: 'aborted', answer: '', durationMs: 0, isAborted: true })
+    await clock.settle()
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: /^scheduled$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^1 scheduled run$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^1 reply$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('loses no reply when several finish at once', async ($, on) => {
+    const clock = await start($, on, counted({ '2026-12-26': TASK }))
+    await Promise.all(Array.from({ length: 6 }, () => $.turn.complete(reply('claude-opus-5-6', 1000))))
+    await clock.settle()
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: /^7\.2k$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^7 replies$/ })).toBeDefined()
+    await ui.unmount()
+  })
+})
+
 describe('the helpers', () => {
+  test('add to the local day and hour, and change nothing they were given', () => {
+    const late = new Date(2026, 11, 31, 23, 59).getTime()
+    expect(localTime(late)).toEqual({ date: '2026-12-31', hour: 23 })
+    const before: Days = { '2026-12-31': TASK }
+    const after = addEvent(before, late, { kind: 'reply', model: 'claude-opus-5-5', written: 800 })
+    expect(after['2026-12-31']?.written).toBe(2000)
+    expect(after['2026-12-31']?.models['claude-opus-5-5']?.hours[23]).toBe(800)
+    expect(after['2026-12-31']?.models['claude-opus-5-5']?.hours[8]).toBe(1200)
+    expect(before['2026-12-31']).toEqual(TASK)
+    expect(addEvent({}, late, { kind: 'prompts' })['2026-12-31']?.prompts).toBe(1)
+  })
+
   test('lay the month out Sunday first', () => {
     const weeks = weeksOf('2026-12')
     expect(weeks.length).toBe(5)
